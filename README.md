@@ -116,22 +116,16 @@ bash scripts/package_macos_app.sh
 # Chạy trên LAN / Tailscale
 ./target/release/auraremote --port 7443 --token 123456
 
-# 🌐 Chạy qua Internet 4G/5G (1-click Cloudflare Quick Tunnel, tự sinh link HTTPS + mã QR Internet)
+# 🌐 Chạy qua Internet 4G/5G tức thì (Cloudflare Quick Tunnel miễn phí + QR Internet)
 ./target/release/auraremote --internet
+
+# 🔗 Giữ tên miền cố định vĩnh viễn (Cloudflare Named Tunnel — không đổi link khi restart)
+./target/release/auraremote --tunnel-token <CLOUDFLARE_TOKEN> --public-url https://mac.tenmienban.com
 ```
 
-### 4. Phiên bản App Điện thoại (iOS & Android)
-Có **2 cách** dùng trên điện thoại để điều khiển máy tính từ bất cứ đâu trên Internet:
-* **Cách 1 — Cài App PWA siêu nhanh (không cần build):** Quét mã QR từ máy Host bằng Safari (iOS) hoặc Chrome (Android) → bấm **Thêm vào màn hình chính (Add to Home Screen)** để chạy toàn màn hình kèm **🖱️ Bàn di chuột ảo 1 tay**.
-* **Cách 2 — App Native Flutter (`mobile/` — hỗ trợ quản lý nhiều máy tính & xoay ngang toàn màn hình):**
-  ```bash
-  cd mobile
-  flutter pub get
-  # Build file cài đặt Android (.apk):
-  flutter build apk --release
-  # Hoặc chạy trực tiếp trên iPhone / Android đang cắm cáp:
-  flutter run
-  ```
+### 4. Phiên bản App Điện thoại (iOS & Android) — Có sẵn 📷 Quét mã QR!
+* **App Native Flutter (`mobile/`):** Có sẵn **📷 Camera Quét mã QR** (quét trực tiếp từ thanh Menu Bar macOS là tự lưu Host + PIN và vào điều khiển trong 1 giây), **🔊 Nghe âm thanh hệ thống từ máy Mac**, xoay ngang toàn màn hình & chuột ảo siêu gọn.
+* Tải sẵn file cài đặt **Android (`AuraRemote-android.apk`)**, **macOS (`AuraRemote-macos-arm64.zip` — App Menu Bar không hiện cửa sổ Terminal)**, **Windows** và **Linux** ngay tại mục **GitHub Releases**!
 
 ### 5. Cấp quyền trên macOS
 Để truyền màn hình thật ở 30–60 FPS và điều khiển chuột/bàn phím từ xa, hãy cấp quyền cho Terminal (hoặc `AuraRemote.app`) tại:

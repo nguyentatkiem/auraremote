@@ -1,4 +1,4 @@
-name: Build & Release AuraRemote (macOS, Windows, Linux)
+name: Build & Release AuraRemote v1.0 (macOS, Windows, Linux, Android)
 
 on:
   push:
@@ -39,13 +39,12 @@ jobs:
       - name: Build release binary
         run: cargo build --release --locked --target ${{ matrix.target }}
 
-      - name: Package macOS AuraRemote.app (+ GPU ScreenCaptureKit 60 FPS)
+      - name: Package macOS Menu Bar AuraRemote.app (+ GPU 60 FPS & System Audio)
         if: runner.os == 'macOS'
         shell: bash
         run: |
           mkdir -p target/release release-assets
           cp target/${{ matrix.target }}/release/auraremote target/release/auraremote
-          swiftc -O -parse-as-library scripts/sck_stream.swift -o target/release/auraremote-sck
           bash scripts/package_macos_app.sh
           (cd dist && zip -r ../release-assets/${{ matrix.artifact }} AuraRemote.app)
 
@@ -68,8 +67,32 @@ jobs:
           name: ${{ matrix.artifact }}
           path: release-assets/*
 
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Test & build Android APK
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter test
+          flutter build apk --release
+          mkdir -p ../release-assets
+          cp build/app/outputs/flutter-apk/app-release.apk ../release-assets/AuraRemote-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AuraRemote-android.apk
+          path: release-assets/AuraRemote-android.apk
+
   publish:
-    needs: build
+    needs: [build, build-android]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:

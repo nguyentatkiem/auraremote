@@ -16,24 +16,20 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp "$BIN_SRC" "$APP_DIR/Contents/MacOS/auraremote-bin"
 chmod +x "$APP_DIR/Contents/MacOS/auraremote-bin"
 
-# Bundle GPU ScreenCaptureKit 30-60 FPS fast-path helper
+# Compile & bundle GPU ScreenCaptureKit 30-60 FPS + System Audio helper
 SCK_SRC="$ROOT_DIR/target/release/auraremote-sck"
-if [ ! -f "$SCK_SRC" ] && command -v swiftc >/dev/null 2>&1; then
+if command -v swiftc >/dev/null 2>&1; then
   swiftc -O -parse-as-library -module-cache-path /tmp/swift-cache "$ROOT_DIR/scripts/sck_stream.swift" -o "$SCK_SRC"
-fi
-if [ -f "$SCK_SRC" ]; then
   cp "$SCK_SRC" "$APP_DIR/Contents/MacOS/auraremote-sck"
   chmod +x "$APP_DIR/Contents/MacOS/auraremote-sck"
-fi
 
-# Launcher script opens Terminal with AuraRemote QR + connection info
-cat > "$APP_DIR/Contents/MacOS/AuraRemote" << 'EOF'
-#!/usr/bin/env bash
-DIR="$(cd "$(dirname "$0")" && pwd)"
-osascript -e "tell application \"Terminal\" to do script \"'$DIR/auraremote-bin'\""
-osascript -e 'tell application "Terminal" to activate'
-EOF
-chmod +x "$APP_DIR/Contents/MacOS/AuraRemote"
+  # Compile native macOS Menu Bar UI (zero Terminal windows, native QR code popover!)
+  swiftc -O -module-cache-path /tmp/swift-cache "$ROOT_DIR/scripts/menubar_app.swift" -o "$APP_DIR/Contents/MacOS/AuraRemote"
+  chmod +x "$APP_DIR/Contents/MacOS/AuraRemote"
+else
+  cp "$BIN_SRC" "$APP_DIR/Contents/MacOS/AuraRemote"
+  chmod +x "$APP_DIR/Contents/MacOS/AuraRemote"
+fi
 
 cat > "$APP_DIR/Contents/Info.plist" << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -47,22 +43,24 @@ cat > "$APP_DIR/Contents/Info.plist" << 'EOF'
   <key>CFBundleIdentifier</key>
   <string>dev.auraremote.host</string>
   <key>CFBundleVersion</key>
-  <string>0.3.0</string>
+  <string>1.0.0</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.3.0</string>
+  <string>1.0.0</string>
   <key>CFBundleExecutable</key>
   <string>AuraRemote</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
+  <key>LSUIElement</key>
+  <true/>
   <key>LSMinimumSystemVersion</key>
   <string>13.0</string>
   <key>NSScreenCaptureUsageDescription</key>
-  <string>AuraRemote streams your desktop securely over P2P Tailscale/LAN and enables AI Vision features.</string>
+  <string>AuraRemote streams your desktop &amp; audio securely over P2P Tailscale/LAN/Internet and enables AI Vision.</string>
   <key>NSAppleEventsUsageDescription</key>
   <string>AuraRemote uses Accessibility events to control your mouse and keyboard remotely.</string>
 </dict>
 </plist>
 EOF
 
-echo "Packaged macOS app bundle at: $APP_DIR"
+echo "Packaged macOS Menu Bar app bundle at: $APP_DIR"
 du -sh "$APP_DIR"

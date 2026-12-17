@@ -65,21 +65,53 @@
 
     const proto = location.protocol === "https:" ? "wss" : "ws";
     ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(token)}`);
-    ws.binaryType = "blob";
+    ws.binaryType = "arraybuffer";
 
-    let pendingBlob = null;
+    let pendingBuf = null;
     let isDecoding = false;
     let fpsFrames = 0;
     let lastFpsTick = performance.now();
     let lastKb = 0;
+    let audioCtx = null;
+    let audioPlayAt = 0;
+    let audioOn = false;
+
+    const playAudioPcm16 = (bytes) => {
+      if (!audioOn || !audioCtx) return;
+      const samples = Math.floor(bytes.byteLength / 2);
+      if (samples === 0) return;
+      const view = new DataView(bytes.buffer, bytes.byteOffset, samples * 2);
+      const buf = audioCtx.createBuffer(1, samples, 24000);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < samples; i++) ch[i] = view.getInt16(i * 2, true) / 32768.0;
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
+      if (audioPlayAt < now || audioPlayAt - now > 0.25) audioPlayAt = now + 0.02;
+      src.start(audioPlayAt);
+      audioPlayAt += buf.duration;
+    };
+
+    qs("#btn-audio").onclick = async () => {
+      audioOn = !audioOn;
+      if (audioOn) {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+      }
+      qs("#btn-audio").textContent = audioOn ? "🔊 Tiếng" : "🔇 Tiếng";
+      qs("#btn-audio").classList.toggle("active-mode", audioOn);
+      sendInput({ kind: "audio_toggle", enabled: audioOn });
+    };
 
     const drainFrame = async () => {
-      if (isDecoding || !pendingBlob) return;
+      if (isDecoding || !pendingBuf) return;
       isDecoding = true;
-      const blob = pendingBlob;
-      pendingBlob = null;
-      lastKb = Math.round(blob.size / 1024);
+      const jpegBytes = pendingBuf;
+      pendingBuf = null;
+      lastKb = Math.round(jpegBytes.byteLength / 1024);
       try {
+        const blob = new Blob([jpegBytes], { type: "image/jpeg" });
         const bmp = await createImageBitmap(blob);
         if (canvas.width !== bmp.width || canvas.height !== bmp.height) {
           canvas.width = bmp.width;
@@ -100,7 +132,7 @@
         // drop bad frame
       } finally {
         isDecoding = false;
-        if (pendingBlob) drainFrame();
+        if (pendingBuf) drainFrame();
       }
     };
 
@@ -127,8 +159,16 @@
       if (typeof ev.data === "string") {
         handleServerEvent(JSON.parse(ev.data));
       } else {
-        pendingBlob = ev.data;
-        drainFrame();
+        const u8 = new Uint8Array(ev.data);
+        if (u8.length < 2) return;
+        const tag = u8[0];
+        const body = u8.subarray(1);
+        if (tag === 0x01) {
+          pendingBuf = body;
+          drainFrame();
+        } else if (tag === 0x02) {
+          playAudioPcm16(body);
+        }
       }
     };
   };

@@ -51,12 +51,15 @@ pub struct AppState {
     pub event_tx: broadcast::Sender<String>,
     /// Zero-lag latest-frame-wins channel (eliminates frame queue buildup on slow networks)
     pub frame_tx: watch::Sender<Option<Arc<EncodedFrame>>>,
+    /// Live System Audio PCM16 24kHz mono broadcast channel
+    pub audio_tx: broadcast::Sender<Vec<u8>>,
 }
 
 impl AppState {
     pub fn new(config: AppConfig, platform: Arc<dyn PlatformBackend>) -> Arc<Self> {
         let (event_tx, _) = broadcast::channel(128);
         let (frame_tx, _) = watch::channel(None);
+        let (audio_tx, _) = broadcast::channel(32);
         let mut digest = SessionDigest::new();
         digest.log(
             "SYSTEM",
@@ -75,6 +78,7 @@ impl AppState {
             pending_approvals: RwLock::new(HashMap::new()),
             event_tx,
             frame_tx,
+            audio_tx,
         })
     }
 
@@ -129,7 +133,7 @@ async fn run_sck_gpu_stream(state: Arc<AppState>, sck_bin: PathBuf) -> bool {
         width, fps, quality
     );
 
-    let mut len_buf = [0u8; 4];
+    let mut hdr_buf = [0u8; 5];
     let mut got_any_frame = false;
     let mut last_watchdog_check = Instant::now() - Duration::from_secs(60);
 
@@ -145,18 +149,31 @@ async fn run_sck_gpu_stream(state: Arc<AppState>, sck_bin: PathBuf) -> bool {
             return true;
         }
 
-        if stdout.read_exact(&mut len_buf).await.is_err() {
+        if stdout.read_exact(&mut hdr_buf).await.is_err() {
             break;
         }
-        let frame_len = u32::from_be_bytes(len_buf) as usize;
-        if frame_len == 0 || frame_len > 16 * 1024 * 1024 {
+        let pkt_type = hdr_buf[0];
+        let payload_len =
+            u32::from_be_bytes([hdr_buf[1], hdr_buf[2], hdr_buf[3], hdr_buf[4]]) as usize;
+        if payload_len == 0 || payload_len > 16 * 1024 * 1024 {
             break;
         }
 
-        let mut jpeg = vec![0u8; frame_len];
-        if stdout.read_exact(&mut jpeg).await.is_err() {
+        let mut payload = vec![0u8; payload_len];
+        if stdout.read_exact(&mut payload).await.is_err() {
             break;
         }
+
+        // System Audio packet (0x02): forward directly to audio subscribers
+        if pkt_type == 0x02 {
+            let _ = state.audio_tx.send(payload);
+            continue;
+        }
+        if pkt_type != 0x01 {
+            continue;
+        }
+
+        let jpeg = payload;
         got_any_frame = true;
 
         // Zero-copy pass-through when Privacy Blur has no regions; blur only when needed
@@ -491,6 +508,16 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
     let (mut sender, mut receiver) = socket.split();
     let mut frame_rx = state.frame_tx.subscribe();
     let mut event_rx = state.event_tx.subscribe();
+    let mut audio_rx = state.audio_tx.subscribe();
+    let audio_enabled = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let audio_flag_send = audio_enabled.clone();
+
+    let wrap_packet = |tag: u8, data: &[u8]| -> Vec<u8> {
+        let mut out = Vec::with_capacity(1 + data.len());
+        out.push(tag);
+        out.extend_from_slice(data);
+        out
+    };
 
     // Send initial frame immediately if available
     if let Some(frame) = state.latest_frame.read().await.clone() {
@@ -506,7 +533,9 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
             }
         });
         let _ = sender.send(Message::Text(meta.to_string())).await;
-        let _ = sender.send(Message::Binary(frame.jpeg_bytes.clone())).await;
+        let _ = sender
+            .send(Message::Binary(wrap_packet(0x01, &frame.jpeg_bytes)))
+            .await;
     }
 
     let send_task = tokio::spawn(async move {
@@ -535,8 +564,21 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
                             break;
                         }
                     }
-                    if sender.send(Message::Binary(frame.jpeg_bytes.clone())).await.is_err() {
+                    let mut pkt = Vec::with_capacity(1 + frame.jpeg_bytes.len());
+                    pkt.push(0x01);
+                    pkt.extend_from_slice(&frame.jpeg_bytes);
+                    if sender.send(Message::Binary(pkt)).await.is_err() {
                         break;
+                    }
+                }
+                Ok(pcm) = audio_rx.recv() => {
+                    if audio_flag_send.load(std::sync::atomic::Ordering::Relaxed) {
+                        let mut pkt = Vec::with_capacity(1 + pcm.len());
+                        pkt.push(0x02);
+                        pkt.extend_from_slice(&pcm);
+                        if sender.send(Message::Binary(pkt)).await.is_err() {
+                            break;
+                        }
                     }
                 }
                 Ok(ev) = event_rx.recv() => {
@@ -550,9 +592,15 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
 
     while let Some(Ok(msg)) = receiver.next().await {
         if let Message::Text(txt) = msg {
+            if let Ok(val) = serde_json::from_str::<Value>(&txt) {
+                if val["kind"].as_str() == Some("audio_toggle") {
+                    let on = val["enabled"].as_bool().unwrap_or(false);
+                    audio_enabled.store(on, std::sync::atomic::Ordering::Relaxed);
+                    continue;
+                }
+            }
             if let Ok(action) = serde_json::from_str::<InputAction>(&txt) {
                 let _ = state.platform.execute_input(&action);
-                // Record action if Smart Macro recording is active
                 let hint = format!("{:?}", action);
                 state.macros.write().await.record_action(action, hint);
             }

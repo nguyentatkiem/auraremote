@@ -31,6 +31,8 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>AuraRemote dùng camera để quét mã QR kết nối nhanh với máy tính.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>AuraRemote dùng micro để ra lệnh điều khiển máy tính bằng giọng nói (Voice-to-Action).</string>
 	<key>NSLocalNetworkUsageDescription</key>

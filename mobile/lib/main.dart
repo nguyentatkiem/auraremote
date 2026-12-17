@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -125,6 +126,38 @@ class _HostListScreenState extends State<HostListScreen> {
     );
   }
 
+  Future<void> _scanQrAndConnect() async {
+    final scanned = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const QrScanScreen()),
+    );
+    if (scanned == null || scanned.trim().isEmpty) return;
+
+    final raw = scanned.trim();
+    final uri = Uri.tryParse(raw);
+    final pin = uri?.queryParameters['token'] ?? '';
+    final isInternet = raw.contains('trycloudflare.com') ||
+        (uri != null &&
+            !uri.host.startsWith('192.168.') &&
+            !uri.host.startsWith('10.') &&
+            !uri.host.startsWith('127.'));
+    final mode = raw.contains('.ts.net')
+        ? 'Tailscale'
+        : isInternet
+            ? 'Internet'
+            : 'LAN';
+
+    final host = SavedHost(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      name: uri?.host.isNotEmpty == true ? 'Host (${uri!.host})' : 'Máy Host QR',
+      url: raw,
+      pin: pin,
+      mode: mode,
+    );
+    setState(() => _hosts.insert(0, host));
+    await _saveHosts();
+    _openConnect(host);
+  }
+
   void _showAddHostDialog() {
     final nameCtrl = TextEditingController(text: 'MacBook Pro');
     final urlCtrl = TextEditingController();
@@ -246,11 +279,19 @@ class _HostListScreenState extends State<HostListScreen> {
             ),
             SizedBox(width: 8),
             Chip(
-              label: Text('Mobile v0.4', style: TextStyle(fontSize: 11)),
+              label: Text('Mobile v1.0', style: TextStyle(fontSize: 11)),
               visualDensity: VisualDensity.compact,
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.qr_code_scanner_rounded,
+                color: Color(0xFF38BDF8)),
+            tooltip: 'Quét mã QR kết nối nhanh',
+            onPressed: _scanQrAndConnect,
+          ),
+        ],
       ),
       body: _hosts.isEmpty
           ? Center(
@@ -293,14 +334,29 @@ class _HostListScreenState extends State<HostListScreen> {
                     ),
                     const SizedBox(height: 22),
                     SizedBox(
+                      width: double.infinity,
                       height: 52,
                       child: FilledButton.icon(
+                        onPressed: _scanQrAndConnect,
+                        icon: const Icon(Icons.qr_code_scanner_rounded),
+                        label: const Text(
+                          '📷 Quét mã QR kết nối ngay',
+                          style: TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: OutlinedButton.icon(
                         onPressed: _showAddHostDialog,
                         icon: const Icon(Icons.add_rounded),
                         label: const Text(
                           'Thêm máy tính đầu tiên',
                           style: TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.w700),
+                              fontSize: 14, fontWeight: FontWeight.w700),
                         ),
                       ),
                     ),
@@ -479,6 +535,69 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class QrScanScreen extends StatefulWidget {
+  const QrScanScreen({super.key});
+
+  @override
+  State<QrScanScreen> createState() => _QrScanScreenState();
+}
+
+class _QrScanScreenState extends State<QrScanScreen> {
+  bool _handled = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF0A101E),
+        title: const Text('Quét mã QR AuraRemote'),
+      ),
+      body: Stack(
+        children: [
+          MobileScanner(
+            onDetect: (capture) {
+              if (_handled) return;
+              for (final barcode in capture.barcodes) {
+                final val = barcode.rawValue;
+                if (val != null && val.startsWith('http')) {
+                  _handled = true;
+                  Navigator.of(context).pop(val);
+                  break;
+                }
+              }
+            },
+          ),
+          Center(
+            child: Container(
+              width: 240,
+              height: 240,
+              decoration: BoxDecoration(
+                border: Border.all(color: const Color(0xFF38BDF8), width: 3),
+                borderRadius: BorderRadius.circular(20),
+              ),
+            ),
+          ),
+          const Positioned(
+            bottom: 40,
+            left: 20,
+            right: 20,
+            child: Text(
+              'Hướng camera vào mã QR trên Menu Bar macOS hoặc Terminal máy Host',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                backgroundColor: Color(0x99070B14),
+              ),
+            ),
+          ),
         ],
       ),
     );

@@ -54,13 +54,42 @@ pub async fn start_cloudflare_tunnel(local_port: u16, use_tls: bool) -> Result<I
     .await
     .map_err(|_| anyhow!("Timed out waiting for Cloudflare Quick Tunnel URL"))??;
 
-    // Drain remaining stderr in background so pipe never blocks
     tokio::spawn(async move {
         while let Ok(Some(_)) = lines.next_line().await {}
     });
 
     Ok(InternetTunnel {
         public_url,
+        _child: child,
+    })
+}
+
+/// Starts a permanent, fixed-domain Cloudflare Named Tunnel using a user-provided tunnel token
+/// (`cloudflared tunnel run --token <TOKEN>`). URL never changes across restarts!
+pub async fn start_named_cloudflare_tunnel(
+    token: &str,
+    public_url: Option<&str>,
+) -> Result<InternetTunnel> {
+    let mut cmd = Command::new("cloudflared");
+    cmd.args(["tunnel", "--no-autoupdate", "run", "--token", token]);
+    cmd.stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+
+    let child = cmd.spawn().map_err(|e| {
+        anyhow!(
+            "Không khởi chạy được Named Cloudflare Tunnel ({}). Kiểm tra `cloudflared`.",
+            e
+        )
+    })?;
+
+    let url = public_url
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| s.trim_end_matches('/').to_string())
+        .unwrap_or_else(|| "https://<your-cloudflare-tunnel-domain>".to_string());
+
+    Ok(InternetTunnel {
+        public_url: url,
         _child: child,
     })
 }

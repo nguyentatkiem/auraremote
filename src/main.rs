@@ -2,7 +2,7 @@ use auraremote::config::AppConfig;
 use auraremote::platform::create_platform;
 use auraremote::server::{build_router, spawn_background_loops, AppState};
 use auraremote::tls::ensure_tls_cert;
-use auraremote::tunnel::start_cloudflare_tunnel;
+use auraremote::tunnel::{start_cloudflare_tunnel, start_named_cloudflare_tunnel};
 use axum_server::tls_rustls::RustlsConfig;
 use clap::Parser;
 use qrcode::{render::unicode, QrCode};
@@ -34,6 +34,14 @@ struct Cli {
     /// Expose securely over the Internet via Cloudflare Quick Tunnel (4G/5G phone access)
     #[arg(short, long, default_value_t = false)]
     internet: bool,
+
+    /// Permanent Cloudflare Named Tunnel token (fixed custom domain, never changes on restart)
+    #[arg(long, default_value = "")]
+    tunnel_token: String,
+
+    /// Public URL mapped to --tunnel-token (e.g. https://mac.yourdomain.com) for QR code generation
+    #[arg(long, default_value = "")]
+    public_url: String,
 
     /// Disable terminal QR code display
     #[arg(long, default_value_t = false)]
@@ -93,8 +101,26 @@ async fn main() -> anyhow::Result<()> {
     let ts_ip = detect_tailscale_ip();
     let scheme = if cli.no_tls { "http" } else { "https" };
 
-    // Optional 1-click Internet Tunnel via cloudflared (works from 4G/5G phones worldwide!)
-    let _internet_tunnel = if cli.internet {
+    // Optional Internet Tunnel: permanent Named Tunnel (--tunnel-token) or 1-click Quick Tunnel (--internet)
+    let _internet_tunnel = if !cli.tunnel_token.trim().is_empty() {
+        println!("⏳ Đang kết nối Cloudflare Named Tunnel cố định...");
+        match start_named_cloudflare_tunnel(
+            cli.tunnel_token.trim(),
+            if cli.public_url.trim().is_empty() {
+                None
+            } else {
+                Some(cli.public_url.trim())
+            },
+        )
+        .await
+        {
+            Ok(t) => Some(t),
+            Err(e) => {
+                eprintln!("⚠️ Không mở được Named Tunnel: {}", e);
+                None
+            }
+        }
+    } else if cli.internet {
         println!("⏳ Đang mở đường hầm Internet bảo mật (Cloudflare Quick Tunnel)...");
         match start_cloudflare_tunnel(cfg.port, !cli.no_tls).await {
             Ok(t) => Some(t),
