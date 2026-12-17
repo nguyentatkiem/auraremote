@@ -70,6 +70,20 @@ Vào tab **🔧 Cài đặt** để:
 
 ---
 
+### 6. Giao diện Điện thoại Xoay ngang Toàn màn hình (iOS & Android)
+Khi xoay ngang điện thoại, toàn bộ thanh công cụ tự động thu gọn thành **1 nút tròn trong suốt nhỏ ở góc trên phải (`● FPS ☰`, cao 32px)** để **98% diện tích hiển thị là màn hình máy tính sắc nét**.
+
+![Giao diện điện thoại xoay ngang toàn màn hình siêu gọn](docs/screenshots/06-mobile-landscape.png)
+
+---
+
+### 7. Chuột ảo toàn màn hình siêu gọn cho Điện thoại (1-Hand Virtual Trackpad)
+Bật **🖱️ Chuột ảo** để biến **toàn bộ màn hình thành bàn di chuột cảm ứng mượt** (vuốt ngón tay bất cứ đâu để di chuột, chạm để Click). Phía dưới chỉ nổi **thanh pill mờ 32px** (`Trái • 2× • Phải • ✕`) không hề che khuất nội dung.
+
+![Chế độ Chuột ảo toàn màn hình siêu gọn trên điện thoại xoay ngang](docs/screenshots/07-mobile-trackpad.png)
+
+---
+
 ## 🚀 Cài đặt & Khởi chạy nhanh
 
 ### Yêu cầu
