@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AuraRemote v0.3 — AI & Deep OS Remote Workstation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- Auth Overlay -->
+  <div id="auth-overlay" class="overlay">
+    <div class="card auth-card">
+      <div class="auth-glow"></div>
+      <div class="logo-badge">✦ AuraRemote <span class="ver">v0.3</span></div>
+      <h2>Kết nối máy trạm P2P</h2>
+      <p class="muted">Điều khiển toàn diện ở cả tầng màn hình GPU 60 FPS lẫn tầng hệ điều hành (Terminal, File, Tiến trình, AI Hybrid).</p>
+      <form id="auth-form" class="mt-md">
+        <label class="label" for="pin-input">Mã PIN ghép nối</label>
+        <input id="pin-input" type="password" placeholder="Nhập Pairing PIN từ máy chủ..." autocomplete="off" />
+        <button id="pin-submit" type="submit" class="btn primary full lg mt-sm">Kết nối ngay →</button>
+      </form>
+      <div class="auth-badges">
+        <span>⚡ GPU 60 FPS</span>
+        <span>💻 Deep OS Shell</span>
+        <span>🤖 Hybrid AI + AX Tree</span>
+        <span>🔒 Zero Cloud</span>
+      </div>
+      <p id="auth-error" class="error-text hidden"></p>
+    </div>
+  </div>
+
+  <!-- Human-in-the-loop Safety Guard Modal -->
+  <div id="safety-modal" class="overlay hidden">
+    <div class="card safety-card">
+      <div class="safety-header">🛡️ Safety Guard — Xác nhận thao tác nhạy cảm</div>
+      <p id="safety-reason" class="safety-reason"></p>
+      <div class="safety-detail">
+        <div><strong>Hành động:</strong> <span id="safety-action"></span></div>
+        <div><strong>Chi tiết:</strong> <span id="safety-thought"></span></div>
+        <div><strong>Nội dung / Lệnh:</strong> <code id="safety-text"></code></div>
+      </div>
+      <div class="row gap">
+        <button id="safety-reject" class="btn danger lg flex1">✕ Hủy bỏ</button>
+        <button id="safety-approve" class="btn success lg flex1">✓ Cho phép chạy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navigation Bar (Clean, Spacious, Big Controls) -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot" id="conn-dot"></span>
+      <span class="brand-title">✦ AuraRemote</span>
+      <select id="display-select" class="pill select-pill" aria-label="Chọn màn hình"></select>
+      <span id="roi-badge" class="pill mono">-- FPS • -- KB</span>
+      <span id="ai-badge" class="pill accent-pill">AI: Local</span>
+    </div>
+    <div class="toolbar-actions">
+      <button id="btn-circle" class="btn md" title="Khoanh vùng hỏi AI / OCR">🎯 Khoanh AI</button>
+      <button id="btn-blur-box" class="btn md" title="Khoanh vùng che mờ">🕶️ Che mờ</button>
+      <button id="btn-focus" class="btn md" title="Smart Mobile Focus">🔍 Focus</button>
+      <button id="btn-kbd" class="btn md" title="Phím tắt & Gõ nhanh">⌨️ Phím</button>
+      <button id="btn-toggle-drawer" class="btn md primary">🎛️ Điều khiển</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <div id="viewport" class="viewport">
+      <div id="canvas-wrap" class="canvas-wrap">
+        <canvas id="screen-canvas"></canvas>
+        <div id="selection-box" class="selection-box hidden"></div>
+      </div>
+      <div id="fallback-banner" class="banner hidden">
+        <div class="banner-title">⚠️ Cần bật quyền Screen Recording trên macOS để truyền màn hình thật</div>
+        <div class="banner-sub">Mở <strong>System Settings → Privacy & Security → Screen Recording</strong> và bật cho Terminal / AuraRemote.</div>
+      </div>
+      <div id="watch-toast" class="toast hidden"></div>
+    </div>
+
+    <!-- Contextual Shortcut Bar -->
+    <div id="shortcut-bar" class="shortcut-bar hidden">
+      <div class="shortcut-header">
+        <span>⌨️ Bàn phím & Phím tắt thông minh</span>
+        <button id="btn-close-kbd" class="btn sm">✕ Đóng</button>
+      </div>
+      <div id="shortcut-buttons" class="row gap wrap"></div>
+      <div class="row gap mt-sm">
+        <input id="quick-type-input" type="text" placeholder="Gõ văn bản gửi trực tiếp tới máy Host..." />
+        <button id="quick-type-send" class="btn md primary">Gửi</button>
+      </div>
+    </div>
+
+    <!-- Scientific, Ergonomic Control Studio Drawer -->
+    <aside id="ai-drawer" class="drawer">
+      <!-- 2-row spacious scientific navigation grid -->
+      <nav class="nav-grid" aria-label="Bảng điều khiển">
+        <button class="nav-btn active" data-tab="agent"><span>🤖</span>AI Agent</button>
+        <button class="nav-btn" data-tab="terminal"><span>💻</span>Terminal</button>
+        <button class="nav-btn" data-tab="files"><span>📁</span>File & Clip</button>
+        <button class="nav-btn" data-tab="system"><span>⚙️</span>Hệ thống</button>
+        <button class="nav-btn" data-tab="vision"><span>🎯</span>Vision</button>
+        <button class="nav-btn" data-tab="settings"><span>🔧</span>Cài đặt</button>
+      </nav>
+
+      <!-- 1. AI Hybrid Agent (GUI + CLI + Accessibility Tree) -->
+      <section id="tab-agent" class="tab-panel active">
+        <div class="panel-card">
+          <div class="section-head">
+            <h3>🤖 AI Hybrid Agent</h3>
+            <span class="chip safe">🛡️ Safety Guard</span>
+          </div>
+          <p class="muted">AI tự kết hợp <strong>nhìn màn hình + đọc cây UI hệ thống + chạy lệnh Shell</strong> để hoàn thành việc nhanh nhất.</p>
+          <div class="row gap mt-sm">
+            <input id="agent-input" type="text" placeholder="Ra lệnh: VD Kiểm tra git status hoặc mở Safari..." />
+            <button id="btn-voice" class="btn md icon-btn" title="Ra lệnh giọng nói">🎤</button>
+          </div>
+          <button id="btn-agent-run" class="btn primary full lg mt-sm">▶ Thực thi bằng AI</button>
+          <div class="quick-prompts mt-sm">
+            <button class="chip-btn" data-prompt="Kiểm tra lỗi đỏ trên màn hình và hướng dẫn sửa">🔍 Soi lỗi</button>
+            <button class="chip-btn" data-prompt="Kiểm tra dung lượng ổ cứng và các tiến trình ăn nhiều RAM">📊 Kiểm tra máy</button>
+            <button class="chip-btn" data-prompt="Tóm tắt nội dung đang mở trên màn hình">📝 Tóm tắt</button>
+          </div>
+        </div>
+
+        <div class="panel-card mt-md">
+          <div class="section-head">
+            <h4>🌳 Cây giao diện OS (Accessibility Tree)</h4>
+            <button id="btn-ax-refresh" class="btn sm">↻ Quét UI</button>
+          </div>
+          <pre id="ax-box" class="code-box mt-xs">Bấm "Quét UI" để xem các nút & ô nhập liệu thực của ứng dụng đang mở.</pre>
+        </div>
+
+        <div class="panel-card mt-md">
+          <h4>📜 Nhật ký thực thi AI</h4>
+          <div id="agent-log" class="log-box mt-xs">
+            <div class="log-item muted">Sẵn sàng nhận lệnh Hybrid Computer Use...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Deep OS Interactive Terminal -->
+      <section id="tab-terminal" class="tab-panel">
+        <div class="panel-card">
+          <h3>💻 Remote Native Terminal</h3>
+          <p class="muted">Chạy lệnh hệ thống trực tiếp trên máy chủ không cần mở cửa sổ Terminal (có Safety Guard bảo vệ).</p>
+          <label class="label mt-sm" for="shell-cwd">Thư mục làm việc (CWD)</label>
+          <input id="shell-cwd" type="text" class="mono" placeholder="~ (mặc định thư mục Home)" />
+          <label class="label mt-sm" for="shell-input">Lệnh Shell</label>
+          <div class="row gap">
+            <input id="shell-input" type="text" class="mono" placeholder="VD: ls -la, git status, df -h..." />
+            <button id="btn-shell-run" class="btn primary md">Chạy ▶</button>
+          </div>
+          <div class="quick-prompts mt-sm">
+            <button class="chip-btn shell-quick" data-cmd="uptime && df -h /">💾 Ổ cứng & Uptime</button>
+            <button class="chip-btn shell-quick" data-cmd="ifconfig | grep 'inet '">🌐 Mạng IP</button>
+            <button class="chip-btn shell-quick" data-cmd="ls -la ~">📂 Thư mục Home</button>
+          </div>
+        </div>
+
+        <div class="panel-card mt-md">
+          <div class="section-head">
+            <h4>Kết quả Terminal</h4>
+            <button id="btn-shell-clear" class="btn sm">Xóa</button>
+          </div>
+          <pre id="shell-output" class="code-box tall mt-xs">Chưa có lệnh nào được chạy.</pre>
+        </div>
+      </section>
+
+      <!-- 3. Bidirectional File Manager & Clipboard Sync -->
+      <section id="tab-files" class="tab-panel">
+        <div class="panel-card">
+          <h3>📋 Đồng bộ Clipboard 2 chiều</h3>
+          <textarea id="clip-text" rows="3" placeholder="Nội dung clipboard..."></textarea>
+          <div class="row gap mt-sm">
+            <button id="btn-clip-pull" class="btn md flex1">⬇ Lấy từ Host</button>
+            <button id="btn-clip-push" class="btn md primary flex1">⬆ Gửi lên Host</button>
+          </div>
+        </div>
+
+        <div class="panel-card mt-md">
+          <div class="section-head">
+            <h3>📁 Quản lý File 2 chiều</h3>
+            <button id="btn-file-up" class="btn sm">⬆ Lên 1 cấp</button>
+          </div>
+          <div class="row gap mt-xs">
+            <input id="file-path" type="text" class="mono" placeholder="~" />
+            <button id="btn-file-go" class="btn md">Mở</button>
+          </div>
+          <div class="row gap mt-sm">
+            <input id="file-upload-input" type="file" class="hidden" />
+            <button id="btn-file-upload" class="btn md primary full">📤 Tải file từ máy bạn lên Host</button>
+          </div>
+          <div id="file-list" class="list-box tall mt-sm"></div>
+        </div>
+      </section>
+
+      <!-- 4. Deep OS System Control Center -->
+      <section id="tab-system" class="tab-panel">
+        <div class="panel-card">
+          <div class="section-head">
+            <h3>📊 Trạng thái máy Host</h3>
+            <button id="btn-sys-refresh" class="btn sm">↻ Cập nhật</button>
+          </div>
+          <div class="stat-grid mt-sm">
+            <div class="stat-tile"><span class="stat-k">CPU Load</span><strong id="stat-cpu">--</strong></div>
+            <div class="stat-tile"><span class="stat-k">Bộ nhớ RAM</span><strong id="stat-mem">--</strong></div>
+            <div class="stat-tile"><span class="stat-k">Pin / Nguồn</span><strong id="stat-batt">--</strong></div>
+            <div class="stat-tile"><span class="stat-k">Hệ điều hành</span><strong id="stat-os">--</strong></div>
+          </div>
+        </div>
+
+        <div class="panel-card mt-md">
+          <h3>🎛️ Phần cứng, Nguồn & Chạy ngầm 24/7</h3>
+          <label class="label mt-xs" for="vol-slider">Âm lượng hệ thống: <span id="vol-val">--</span>%</label>
+          <input id="vol-slider" type="range" min="0" max="100" value="50" />
+          <div class="btn-grid-3 mt-sm">
+            <button class="btn md power-btn" data-act="lock">🔒 Khóa máy</button>
+            <button class="btn md power-btn" data-act="sleep_display">🌙 Tắt màn</button>
+            <button class="btn md power-btn" data-act="wake">☀️ Đánh thức</button>
+          </div>
+          <button id="btn-launchagent" class="btn md full mt-sm">🚀 Bật tự khởi động nền 24/7 (LaunchAgent)</button>
+        </div>
+
+        <div class="panel-card mt-md">
+          <h3>🪟 Chuyển nhanh Ứng dụng</h3>
+          <div class="row gap mt-xs">
+            <input id="app-launch-input" type="text" placeholder="Tên app muốn mở (VD: Safari, VS Code)..." />
+            <button id="btn-app-launch" class="btn md primary">Mở</button>
+          </div>
+          <div id="app-list" class="row gap wrap mt-sm"></div>
+        </div>
+
+        <div class="panel-card mt-md">
+          <h3>⚡ Tiến trình đang chạy (Top CPU)</h3>
+          <div id="proc-list" class="list-box mt-xs"></div>
+        </div>
+      </section>
+
+      <!-- 5. Vision, Watchdog, Smart Macros & Digest -->
+      <section id="tab-vision" class="tab-panel">
+        <div class="panel-card">
+          <h3>🎯 Circle-to-Ask & Instant OCR</h3>
+          <p class="muted">Bấm nút <strong>🎯 Khoanh AI</strong> trên thanh trên cùng rồi kéo chọn vùng màn hình.</p>
+          <label class="label mt-xs" for="circle-mode">Chế độ phân tích</label>
+          <select id="circle-mode">
+            <option value="explain">Giải thích code / lỗi / giao diện</option>
+            <option value="ocr">Trích xuất văn bản (Instant OCR)</option>
+            <option value="translate">Dịch sang tiếng Việt</option>
+            <option value="ask">Hỏi câu hỏi tùy chỉnh</option>
+          </select>
+          <input id="circle-question" class="mt-sm" type="text" placeholder="Câu hỏi tùy chỉnh (nếu chọn Hỏi)..." />
+          <div class="row gap mt-sm">
+            <button id="btn-copy-vision" class="btn md flex1">📋 Copy kết quả</button>
+            <button id="btn-privacy-scan" class="btn md flex1">🛡️ AI Che bí mật</button>
+          </div>
+          <pre id="vision-result" class="code-box mt-sm">Khoanh vùng màn hình để AI phân tích tức thì.</pre>
+        </div>
+
+        <div class="panel-card mt-md">
+          <h3>👁️ AI Watchdog (Canh màn hình)</h3>
+          <div class="row gap mt-xs">
+            <input id="watch-input" type="text" placeholder="VD: Báo khi build xong hoặc có lỗi đỏ" />
+            <button id="btn-watch-add" class="btn md primary">+ Thêm</button>
+          </div>
+          <div id="watch-list" class="list-box mt-sm"></div>
+        </div>
+
+        <div class="panel-card mt-md">
+          <h3>⚡ Smart Macros & Session Digest</h3>
+          <div class="row gap mt-xs">
+            <input id="macro-name" type="text" placeholder="Tên macro..." />
+            <button id="btn-macro-rec" class="btn md primary">⏺ Ghi</button>
+          </div>
+          <label class="check mt-sm"><input id="macro-adaptive" type="checkbox" checked /> AI Adaptive (tự tìm lại nút khi UI dịch chuyển)</label>
+          <div id="macro-list" class="list-box mt-sm"></div>
+          <div class="row gap mt-sm">
+            <button id="btn-digest-refresh" class="btn md flex1">↻ Xem Digest</button>
+            <button id="btn-digest-dl" class="btn md primary flex1">⬇ Tải Markdown</button>
+          </div>
+          <pre id="digest-box" class="code-box mt-sm"></pre>
+        </div>
+      </section>
+
+      <!-- 6. Hybrid AI & Speed Settings -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="panel-card">
+          <h3>📡 Tốc độ Stream & Bảo mật</h3>
+          <label class="label mt-xs" for="cfg-speed-preset">Chế độ tốc độ GPU</label>
+          <select id="cfg-speed-preset">
+            <option value="ultra60">🚀 Siêu mượt 60 FPS (1280px • Độ trễ thấp nhất)</option>
+            <option value="balanced" selected>⚡ Cân bằng 30 FPS (1280px • Mặc định)</option>
+            <option value="fast4g">📶 Tiết kiệm 4G 30 FPS (960px • Siêu nhẹ)</option>
+            <option value="crisp">🔍 Sắc nét Code 30 FPS (1600px • Q82)</option>
+          </select>
+          <label class="check mt-sm"><input id="cfg-roi" type="checkbox" checked /> Smart ROI (ưu tiên độ nét chữ/code)</label>
+          <label class="check mt-xs"><input id="cfg-privacy" type="checkbox" checked /> AI Privacy Blur (che thông tin nhạy cảm)</label>
+          <button id="btn-clear-blur" class="btn md full mt-sm">🧹 Xóa toàn bộ vùng che mờ</button>
+        </div>
+
+        <div class="panel-card mt-md">
+          <h3>🧠 Hybrid AI Engine</h3>
+          <label class="label mt-xs" for="cfg-provider">Nhà cung cấp AI</label>
+          <select id="cfg-provider">
+            <option value="local_open_ai">Local AI (Ollama / LM Studio / Apple MLX)</option>
+            <option value="gemini">Google Gemini (Cloud BYOK)</option>
+            <option value="open_ai">OpenAI (Cloud BYOK)</option>
+            <option value="anthropic">Anthropic Claude (Cloud BYOK)</option>
+          </select>
+          <label class="label mt-sm" for="cfg-baseurl">Base URL</label>
+          <input id="cfg-baseurl" type="text" class="mono" placeholder="http://localhost:11434/v1" />
+          <label class="label mt-sm" for="cfg-model">Model Vision</label>
+          <input id="cfg-model" type="text" class="mono" placeholder="qwen2.5vl / gemini-2.5-flash" />
+          <label class="label mt-sm" for="cfg-apikey">API Key (trống nếu dùng Local)</label>
+          <input id="cfg-apikey" type="password" placeholder="Nhập API key..." />
+          <label class="check mt-sm"><input id="cfg-safety" type="checkbox" checked /> Bật Safety Guard (hỏi xác nhận lệnh nguy hiểm)</label>
+          <button id="btn-save-cfg" class="btn primary lg full mt-md">💾 Lưu & Áp dụng cấu hình</button>
+          <p id="cfg-status" class="muted mt-xs"></p>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
