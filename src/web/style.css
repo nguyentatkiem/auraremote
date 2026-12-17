@@ -354,6 +354,35 @@ input[type="range"] { padding: 4px 0; background: transparent; border: none; acc
 }
 .shortcut-header { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; font-weight: 700; color: var(--text-soft); margin-bottom: 10px; }
 
+.trackpad-dock {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94vw, 420px);
+  background: rgba(15, 23, 42, 0.96);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border-bright);
+  border-radius: 16px;
+  padding: 12px;
+  z-index: 35;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.7);
+}
+.trackpad-pad {
+  height: 130px;
+  border-radius: 12px;
+  background: rgba(7, 11, 20, 0.85);
+  border: 1px dashed rgba(56, 189, 248, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  touch-action: none;
+  user-select: none;
+}
+
 @media (max-width: 900px) {
   .drawer { position: fixed; right: 0; top: 60px; bottom: 0; width: 100vw; max-width: 440px; }
   #ai-badge { display: none; }

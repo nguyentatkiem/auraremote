@@ -2,6 +2,7 @@ use auraremote::config::AppConfig;
 use auraremote::platform::create_platform;
 use auraremote::server::{build_router, spawn_background_loops, AppState};
 use auraremote::tls::ensure_tls_cert;
+use auraremote::tunnel::start_cloudflare_tunnel;
 use axum_server::tls_rustls::RustlsConfig;
 use clap::Parser;
 use qrcode::{render::unicode, QrCode};
@@ -29,6 +30,10 @@ struct Cli {
     /// Disable automatic HTTPS/TLS (fallback to plain HTTP)
     #[arg(long, default_value_t = false)]
     no_tls: bool,
+
+    /// Expose securely over the Internet via Cloudflare Quick Tunnel (4G/5G phone access)
+    #[arg(short, long, default_value_t = false)]
+    internet: bool,
 
     /// Disable terminal QR code display
     #[arg(long, default_value_t = false)]
@@ -86,16 +91,35 @@ async fn main() -> anyhow::Result<()> {
 
     let lan_ip = detect_lan_ip().unwrap_or_else(|| "127.0.0.1".to_string());
     let ts_ip = detect_tailscale_ip();
-    let primary_host = ts_ip.as_deref().unwrap_or(&lan_ip);
     let scheme = if cli.no_tls { "http" } else { "https" };
-    let connect_url = format!(
-        "{}://{}:{}/?token={}",
-        scheme, primary_host, cfg.port, cfg.pairing_token
-    );
+
+    // Optional 1-click Internet Tunnel via cloudflared (works from 4G/5G phones worldwide!)
+    let _internet_tunnel = if cli.internet {
+        println!("⏳ Đang mở đường hầm Internet bảo mật (Cloudflare Quick Tunnel)...");
+        match start_cloudflare_tunnel(cfg.port, !cli.no_tls).await {
+            Ok(t) => Some(t),
+            Err(e) => {
+                eprintln!("⚠️ Không mở được Internet Tunnel: {}", e);
+                None
+            }
+        }
+    } else {
+        None
+    };
+
+    let primary_host = ts_ip.as_deref().unwrap_or(&lan_ip);
+    let connect_url = if let Some(ref t) = _internet_tunnel {
+        format!("{}/?token={}", t.public_url, cfg.pairing_token)
+    } else {
+        format!(
+            "{}://{}:{}/?token={}",
+            scheme, primary_host, cfg.port, cfg.pairing_token
+        )
+    };
 
     println!("\n========================================================");
     println!(
-        "  AuraRemote v{} — AI-Powered P2P Remote Desktop (MIT)",
+        "  AuraRemote v{} — AI & Deep OS Remote Desktop (MIT)",
         env!("CARGO_PKG_VERSION")
     );
     println!("========================================================");
@@ -105,8 +129,11 @@ async fn main() -> anyhow::Result<()> {
     println!("  LAN URL    : {}://{}:{}/?token={}", scheme, lan_ip, cfg.port, cfg.pairing_token);
     if let Some(ref ts) = ts_ip {
         println!("  Tailscale  : {}://{}:{}/?token={}", scheme, ts, cfg.port, cfg.pairing_token);
+    }
+    if let Some(ref t) = _internet_tunnel {
+        println!("  Internet   : {}/?token={}", t.public_url, cfg.pairing_token);
     } else {
-        println!("  Tailscale  : (not detected — using LAN / localhost)");
+        println!("  Internet   : (chạy thêm cờ --internet để điều khiển từ xa qua 4G/5G)");
     }
     println!("  Pairing PIN: {}", cfg.pairing_token);
     println!("  AI Engine  : {:?} ({})", cfg.ai.provider, cfg.ai.model);

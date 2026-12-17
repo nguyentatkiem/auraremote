@@ -34,6 +34,9 @@ use uuid::Uuid;
 const INDEX_HTML: &str = include_str!("../web/index.html");
 const STYLE_CSS: &str = include_str!("../web/style.css");
 const APP_JS: &str = include_str!("../web/app.js");
+const MANIFEST_JSON: &str = include_str!("../web/manifest.json");
+const ICON_SVG: &str = include_str!("../web/icon.svg");
+const SW_JS: &str = include_str!("../web/sw.js");
 
 pub struct AppState {
     pub config: RwLock<AppConfig>,
@@ -375,6 +378,28 @@ pub fn build_router(state: Arc<AppState>) -> Router {
                 (
                     [("content-type", "application/javascript; charset=utf-8")],
                     APP_JS,
+                )
+            }),
+        )
+        .route(
+            "/manifest.json",
+            get(|| async {
+                (
+                    [("content-type", "application/manifest+json; charset=utf-8")],
+                    MANIFEST_JSON,
+                )
+            }),
+        )
+        .route(
+            "/icon.svg",
+            get(|| async { ([("content-type", "image/svg+xml")], ICON_SVG) }),
+        )
+        .route(
+            "/sw.js",
+            get(|| async {
+                (
+                    [("content-type", "application/javascript; charset=utf-8")],
+                    SW_JS,
                 )
             }),
         )

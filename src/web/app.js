@@ -267,6 +267,35 @@
   qs("#btn-kbd").addEventListener("click", () => qs("#shortcut-bar").classList.toggle("hidden"));
   qs("#btn-close-kbd").addEventListener("click", () => qs("#shortcut-bar").classList.add("hidden"));
 
+  // Virtual Trackpad (relative 1-hand phone cursor control)
+  let tpX = 0.5, tpY = 0.5, tpLast = null;
+  qs("#btn-trackpad").addEventListener("click", () => qs("#trackpad-dock").classList.toggle("hidden"));
+  qs("#btn-close-trackpad").addEventListener("click", () => qs("#trackpad-dock").classList.add("hidden"));
+  const tpPad = qs("#trackpad-pad");
+  tpPad.addEventListener("pointerdown", (e) => { tpLast = { x: e.clientX, y: e.clientY, moved: false }; });
+  tpPad.addEventListener("pointermove", (e) => {
+    if (!tpLast) return;
+    const dx = (e.clientX - tpLast.x) / 360;
+    const dy = (e.clientY - tpLast.y) / 220;
+    if (Math.abs(dx) > 0.002 || Math.abs(dy) > 0.002) tpLast.moved = true;
+    tpX = Math.max(0, Math.min(1, tpX + dx));
+    tpY = Math.max(0, Math.min(1, tpY + dy));
+    tpLast.x = e.clientX;
+    tpLast.y = e.clientY;
+    sendInput({ kind: "mouse_move", x: tpX, y: tpY });
+  });
+  tpPad.addEventListener("pointerup", () => {
+    if (tpLast && !tpLast.moved) sendInput({ kind: "click", x: tpX, y: tpY, button: "left" });
+    tpLast = null;
+  });
+  qs("#tp-left").addEventListener("click", () => sendInput({ kind: "click", x: tpX, y: tpY, button: "left" }));
+  qs("#tp-double").addEventListener("click", () => sendInput({ kind: "double_click", x: tpX, y: tpY }));
+  qs("#tp-right").addEventListener("click", () => sendInput({ kind: "click", x: tpX, y: tpY, button: "right" }));
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+
   // Smart Mobile Focus
   qs("#btn-focus").addEventListener("click", async () => {
     if (focusedZoom) {

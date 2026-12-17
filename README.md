@@ -97,14 +97,29 @@ bash scripts/package_macos_app.sh
 # Ứng dụng hoàn chỉnh (~4.1 MB) nằm tại: dist/AuraRemote.app
 ```
 
-### 3. Tùy chọn dòng lệnh
+### 3. Tùy chọn dòng lệnh (Điều khiển từ xa qua Internet 4G/5G!)
 ```bash
+# Chạy trên LAN / Tailscale
 ./target/release/auraremote --port 7443 --token 123456
-# Hoặc tắt HTTPS tự ký nếu chạy sau reverse proxy:
-./target/release/auraremote --port 7443 --token 123456 --no-tls
+
+# 🌐 Chạy qua Internet 4G/5G (1-click Cloudflare Quick Tunnel, tự sinh link HTTPS + mã QR Internet)
+./target/release/auraremote --internet
 ```
 
-### 4. Cấp quyền trên macOS
+### 4. Phiên bản App Điện thoại (iOS & Android)
+Có **2 cách** dùng trên điện thoại để điều khiển máy tính từ bất cứ đâu trên Internet:
+* **Cách 1 — Cài App PWA siêu nhanh (không cần build):** Quét mã QR từ máy Host bằng Safari (iOS) hoặc Chrome (Android) → bấm **Thêm vào màn hình chính (Add to Home Screen)** để chạy toàn màn hình kèm **🖱️ Bàn di chuột ảo 1 tay**.
+* **Cách 2 — App Native Flutter (`mobile/` — hỗ trợ quản lý nhiều máy tính & xoay ngang toàn màn hình):**
+  ```bash
+  cd mobile
+  flutter pub get
+  # Build file cài đặt Android (.apk):
+  flutter build apk --release
+  # Hoặc chạy trực tiếp trên iPhone / Android đang cắm cáp:
+  flutter run
+  ```
+
+### 5. Cấp quyền trên macOS
 Để truyền màn hình thật ở 30–60 FPS và điều khiển chuột/bàn phím từ xa, hãy cấp quyền cho Terminal (hoặc `AuraRemote.app`) tại:
 * **System Settings → Privacy & Security → Screen Recording**
 * **System Settings → Privacy & Security → Accessibility**

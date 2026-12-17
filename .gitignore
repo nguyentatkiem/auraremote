@@ -1,5 +1,8 @@
 /target/
 /dist/
+/mobile/build/
+/mobile/.dart_tool/
+/mobile/.flutter-plugins*
 .DS_Store
 *.log
 *.pem

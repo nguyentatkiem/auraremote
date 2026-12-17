@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>AuraRemote v0.3 — AI & Deep OS Remote Workstation</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0a101e" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <title>AuraRemote v0.4 — AI & Deep OS Remote Workstation</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -62,6 +67,7 @@
       <button id="btn-circle" class="btn md" title="Khoanh vùng hỏi AI / OCR">🎯 Khoanh AI</button>
       <button id="btn-blur-box" class="btn md" title="Khoanh vùng che mờ">🕶️ Che mờ</button>
       <button id="btn-focus" class="btn md" title="Smart Mobile Focus">🔍 Focus</button>
+      <button id="btn-trackpad" class="btn md" title="Bàn di chuột ảo cho điện thoại">🖱️ Chuột ảo</button>
       <button id="btn-kbd" class="btn md" title="Phím tắt & Gõ nhanh">⌨️ Phím</button>
       <button id="btn-toggle-drawer" class="btn md primary">🎛️ Điều khiển</button>
     </div>
@@ -79,6 +85,19 @@
         <div class="banner-sub">Mở <strong>System Settings → Privacy & Security → Screen Recording</strong> và bật cho Terminal / AuraRemote.</div>
       </div>
       <div id="watch-toast" class="toast hidden"></div>
+      <!-- Virtual Trackpad Overlay for 1-hand Phone Control -->
+      <div id="trackpad-dock" class="trackpad-dock hidden">
+        <div class="shortcut-header">
+          <span>🖱️ Bàn di chuột ảo (Trượt ngón tay để di chuột)</span>
+          <button id="btn-close-trackpad" class="btn sm">✕</button>
+        </div>
+        <div id="trackpad-pad" class="trackpad-pad">Kéo ngón tay tại đây • Chạm để Click</div>
+        <div class="btn-grid-3 mt-xs">
+          <button id="tp-left" class="btn md">Chuột trái</button>
+          <button id="tp-double" class="btn md">Double</button>
+          <button id="tp-right" class="btn md">Chuột phải</button>
+        </div>
+      </div>
     </div>
 
     <!-- Contextual Shortcut Bar -->

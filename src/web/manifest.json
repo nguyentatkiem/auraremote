@@ -1,0 +1,18 @@
+{
+  "name": "AuraRemote — AI Remote Desktop",
+  "short_name": "AuraRemote",
+  "description": "Điều khiển máy tính từ xa qua Internet / Tailscale / LAN với GPU 60 FPS & AI Hybrid",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070b14",
+  "theme_color": "#0a101e",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

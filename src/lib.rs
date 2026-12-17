@@ -5,3 +5,4 @@ pub mod server;
 pub mod stream;
 pub mod system;
 pub mod tls;
+pub mod tunnel;
