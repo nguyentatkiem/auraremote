@@ -10,6 +10,8 @@
   let pendingApprovalId = null;
   let isRecordingMacro = false;
   let focusedZoom = false;
+  let trackpadMode = false;
+  let tpX = 0.5, tpY = 0.5, tpLast = null;
   let currentFilePath = "~";
   let launchAgentInstalled = false;
 
@@ -90,6 +92,7 @@
         if (now - lastFpsTick >= 1000) {
           const fps = Math.round((fpsFrames * 1000) / (now - lastFpsTick));
           qs("#roi-badge").textContent = `${fps} FPS • ${lastKb} KB`;
+          qs("#fab-fps").textContent = `${fps} FPS`;
           fpsFrames = 0;
           lastFpsTick = now;
         }
@@ -103,6 +106,8 @@
 
     ws.onopen = () => {
       qs("#conn-dot").classList.add("online");
+      qs("#fab-dot").classList.add("online");
+      syncMobileLayout();
       loadDisplays();
       loadConfig();
       loadWatchdogs();
@@ -113,7 +118,10 @@
       renderShortcuts(["Enter", "Esc", "Tab", "Ctrl+C", "Cmd+S", "Cmd+Space"]);
     };
 
-    ws.onclose = () => qs("#conn-dot").classList.remove("online");
+    ws.onclose = () => {
+      qs("#conn-dot").classList.remove("online");
+      qs("#fab-dot").classList.remove("online");
+    };
 
     ws.onmessage = (ev) => {
       if (typeof ev.data === "string") {
@@ -174,6 +182,10 @@
       selBox.style.height = "0px";
       return;
     }
+    if (trackpadMode) {
+      tpLast = { x: e.clientX, y: e.clientY, moved: false };
+      return;
+    }
     const button = e.button === 2 ? "right" : e.button === 1 ? "middle" : "left";
     sendInput({ kind: "mouse_down", x: pt.x, y: pt.y, button });
   });
@@ -185,6 +197,17 @@
       selBox.style.top = `${Math.min(dragStart.py, pt.py)}px`;
       selBox.style.width = `${Math.abs(pt.px - dragStart.px)}px`;
       selBox.style.height = `${Math.abs(pt.py - dragStart.py)}px`;
+      return;
+    }
+    if (trackpadMode && tpLast) {
+      const dx = (e.clientX - tpLast.x) / Math.max(240, canvas.clientWidth * 0.75);
+      const dy = (e.clientY - tpLast.y) / Math.max(160, canvas.clientHeight * 0.75);
+      if (Math.abs(dx) > 0.002 || Math.abs(dy) > 0.002) tpLast.moved = true;
+      tpX = Math.max(0, Math.min(1, tpX + dx));
+      tpY = Math.max(0, Math.min(1, tpY + dy));
+      tpLast.x = e.clientX;
+      tpLast.y = e.clientY;
+      sendInput({ kind: "mouse_move", x: tpX, y: tpY });
       return;
     }
     if (e.buttons > 0 || e.pointerType === "mouse") {
@@ -218,6 +241,13 @@
         await api("/api/privacy", "POST", { x, y, w, h, label: "Manual Blur" });
         showToast("🕶️ Đã thêm vùng che mờ Privacy Blur.");
       }
+      return;
+    }
+    if (trackpadMode) {
+      if (tpLast && !tpLast.moved) {
+        sendInput({ kind: "click", x: tpX, y: tpY, button: "left" });
+      }
+      tpLast = null;
       return;
     }
     const button = e.button === 2 ? "right" : e.button === 1 ? "middle" : "left";
@@ -267,27 +297,37 @@
   qs("#btn-kbd").addEventListener("click", () => qs("#shortcut-bar").classList.toggle("hidden"));
   qs("#btn-close-kbd").addEventListener("click", () => qs("#shortcut-bar").classList.add("hidden"));
 
-  // Virtual Trackpad (relative 1-hand phone cursor control)
-  let tpX = 0.5, tpY = 0.5, tpLast = null;
-  qs("#btn-trackpad").addEventListener("click", () => qs("#trackpad-dock").classList.toggle("hidden"));
-  qs("#btn-close-trackpad").addEventListener("click", () => qs("#trackpad-dock").classList.add("hidden"));
-  const tpPad = qs("#trackpad-pad");
-  tpPad.addEventListener("pointerdown", (e) => { tpLast = { x: e.clientX, y: e.clientY, moved: false }; });
-  tpPad.addEventListener("pointermove", (e) => {
-    if (!tpLast) return;
-    const dx = (e.clientX - tpLast.x) / 360;
-    const dy = (e.clientY - tpLast.y) / 220;
-    if (Math.abs(dx) > 0.002 || Math.abs(dy) > 0.002) tpLast.moved = true;
-    tpX = Math.max(0, Math.min(1, tpX + dx));
-    tpY = Math.max(0, Math.min(1, tpY + dy));
-    tpLast.x = e.clientX;
-    tpLast.y = e.clientY;
-    sendInput({ kind: "mouse_move", x: tpX, y: tpY });
-  });
-  tpPad.addEventListener("pointerup", () => {
-    if (tpLast && !tpLast.moved) sendInput({ kind: "click", x: tpX, y: tpY, button: "left" });
-    tpLast = null;
-  });
+  // Auto-collapse topbar & drawer on compact mobile / landscape screens so desktop fills 98% of screen
+  const setTopbarCollapsed = (collapsed) => {
+    document.body.classList.toggle("topbar-collapsed", collapsed);
+    qs("#btn-mobile-menu").classList.toggle("hidden", !collapsed);
+  };
+
+  const syncMobileLayout = () => {
+    const isCompact = window.innerWidth <= 900 || window.innerHeight <= 520;
+    if (isCompact) {
+      qs("#ai-drawer").classList.add("hidden");
+      setTopbarCollapsed(true);
+    } else {
+      setTopbarCollapsed(false);
+    }
+  };
+
+  window.addEventListener("resize", syncMobileLayout);
+  qs("#btn-mobile-menu").addEventListener("click", () => setTopbarCollapsed(false));
+  qs("#btn-hide-topbar").addEventListener("click", () => setTopbarCollapsed(true));
+
+  // Full-Screen Virtual Trackpad Mode (entire screen glides cursor; only tiny 32px pill bar at bottom)
+  const setTrackpadMode = (on) => {
+    trackpadMode = on;
+    qs("#trackpad-dock").classList.toggle("hidden", !on);
+    qs("#btn-trackpad").classList.toggle("active-mode", on);
+    if (on && (window.innerWidth <= 900 || window.innerHeight <= 520)) {
+      setTopbarCollapsed(true);
+    }
+  };
+  qs("#btn-trackpad").addEventListener("click", () => setTrackpadMode(!trackpadMode));
+  qs("#btn-close-trackpad").addEventListener("click", () => setTrackpadMode(false));
   qs("#tp-left").addEventListener("click", () => sendInput({ kind: "click", x: tpX, y: tpY, button: "left" }));
   qs("#tp-double").addEventListener("click", () => sendInput({ kind: "double_click", x: tpX, y: tpY }));
   qs("#tp-right").addEventListener("click", () => sendInput({ kind: "click", x: tpX, y: tpY, button: "right" }));

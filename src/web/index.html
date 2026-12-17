@@ -54,8 +54,15 @@
     </div>
   </div>
 
-  <!-- Top Navigation Bar (Clean, Spacious, Big Controls) -->
-  <header class="topbar">
+  <!-- Floating Compact Pill for Mobile/Landscape (keeps 98% of screen pure desktop!) -->
+  <button id="btn-mobile-menu" class="mobile-fab hidden" title="Mở thanh công cụ">
+    <span class="dot" id="fab-dot"></span>
+    <span id="fab-fps">-- FPS</span>
+    <span>☰</span>
+  </button>
+
+  <!-- Top Navigation Bar (Clean, Spacious on Desktop; Auto-hides in Mobile Landscape) -->
+  <header id="topbar" class="topbar">
     <div class="brand">
       <span class="dot" id="conn-dot"></span>
       <span class="brand-title">✦ AuraRemote</span>
@@ -70,6 +77,7 @@
       <button id="btn-trackpad" class="btn md" title="Bàn di chuột ảo cho điện thoại">🖱️ Chuột ảo</button>
       <button id="btn-kbd" class="btn md" title="Phím tắt & Gõ nhanh">⌨️ Phím</button>
       <button id="btn-toggle-drawer" class="btn md primary">🎛️ Điều khiển</button>
+      <button id="btn-hide-topbar" class="btn md mobile-only" title="Ẩn thanh công cụ để xem toàn màn hình">✕</button>
     </div>
   </header>
 
@@ -85,18 +93,13 @@
         <div class="banner-sub">Mở <strong>System Settings → Privacy & Security → Screen Recording</strong> và bật cho Terminal / AuraRemote.</div>
       </div>
       <div id="watch-toast" class="toast hidden"></div>
-      <!-- Virtual Trackpad Overlay for 1-hand Phone Control -->
-      <div id="trackpad-dock" class="trackpad-dock hidden">
-        <div class="shortcut-header">
-          <span>🖱️ Bàn di chuột ảo (Trượt ngón tay để di chuột)</span>
-          <button id="btn-close-trackpad" class="btn sm">✕</button>
-        </div>
-        <div id="trackpad-pad" class="trackpad-pad">Kéo ngón tay tại đây • Chạm để Click</div>
-        <div class="btn-grid-3 mt-xs">
-          <button id="tp-left" class="btn md">Chuột trái</button>
-          <button id="tp-double" class="btn md">Double</button>
-          <button id="tp-right" class="btn md">Chuột phải</button>
-        </div>
+      <!-- Ultra-Compact Floating Trackpad Controls (Whole screen becomes relative trackpad!) -->
+      <div id="trackpad-dock" class="trackpad-bar hidden">
+        <span class="tp-hint">🖱️ Vuốt màn hình để di chuột</span>
+        <button id="tp-left" class="tp-btn">Trái</button>
+        <button id="tp-double" class="tp-btn">2×</button>
+        <button id="tp-right" class="tp-btn">Phải</button>
+        <button id="btn-close-trackpad" class="tp-btn close">✕</button>
       </div>
     </div>
 

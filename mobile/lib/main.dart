@@ -455,13 +455,28 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
             ),
           if (_isLandscape)
             Positioned(
-              top: 10,
-              left: 10,
-              child: FloatingActionButton.small(
-                heroTag: 'exit_land',
-                backgroundColor: const Color(0xCC0A101E),
-                onPressed: _toggleOrientation,
-                child: const Icon(Icons.screen_rotation_rounded, size: 18),
+              top: 8,
+              left: 8,
+              child: SafeArea(
+                child: GestureDetector(
+                  onTap: _toggleOrientation,
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: const Color(0x990A101E),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.screen_rotation_rounded,
+                      size: 16,
+                      color: Colors.white70,
+                    ),
+                  ),
+                ),
               ),
             ),
         ],
