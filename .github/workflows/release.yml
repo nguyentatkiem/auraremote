@@ -1,9 +1,9 @@
-name: Release AuraRemote
+name: Build & Release AuraRemote (macOS, Windows, Linux)
 
 on:
   push:
-    tags:
-      - "v*"
+    branches: ["main"]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -12,37 +12,57 @@ permissions:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: macos-latest
             target: aarch64-apple-darwin
-            artifact: auraremote-macos-arm64
+            artifact: AuraRemote-macos-arm64.zip
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            artifact: auraremote-linux-x86_64
+            artifact: AuraRemote-linux-x86_64.tar.gz
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            artifact: auraremote-windows-x86_64.exe
+            artifact: AuraRemote-windows-x86_64.zip
 
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+
       - name: Run unit & integration tests
         run: cargo test --locked
+
       - name: Build release binary
         run: cargo build --release --locked --target ${{ matrix.target }}
-      - name: Prepare artifact
+
+      - name: Package macOS AuraRemote.app (+ GPU ScreenCaptureKit 60 FPS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p target/release release-assets
+          cp target/${{ matrix.target }}/release/auraremote target/release/auraremote
+          swiftc -O -parse-as-library scripts/sck_stream.swift -o target/release/auraremote-sck
+          bash scripts/package_macos_app.sh
+          (cd dist && zip -r ../release-assets/${{ matrix.artifact }} AuraRemote.app)
+
+      - name: Package Linux binary
+        if: runner.os == 'Linux'
         shell: bash
         run: |
           mkdir -p release-assets
-          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
-            cp target/${{ matrix.target }}/release/auraremote.exe release-assets/${{ matrix.artifact }}
-          else
-            cp target/${{ matrix.target }}/release/auraremote release-assets/${{ matrix.artifact }}
-          fi
+          tar -czf release-assets/${{ matrix.artifact }} -C target/${{ matrix.target }}/release auraremote
+
+      - name: Package Windows binary
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release-assets | Out-Null
+          Compress-Archive -Path target/${{ matrix.target }}/release/auraremote.exe -DestinationPath release-assets/${{ matrix.artifact }}
+
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}

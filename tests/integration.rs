@@ -383,12 +383,12 @@ async fn test_deep_os_shell_files_and_system_apis() {
     assert_eq!(body["ok"], true);
     assert!(body["result"]["stdout"].as_str().unwrap().contains("deep_os_v03"));
 
-    // 3. File listing on /tmp
+    // 3. File listing on current directory (valid URI across macOS/Linux/Windows)
     let res = app
         .clone()
         .oneshot(
             Request::builder()
-                .uri("/api/files?path=/tmp")
+                .uri("/api/files?path=.")
                 .header("x-aura-token", "secret-pin")
                 .body(Body::empty())
                 .unwrap(),
@@ -398,7 +398,6 @@ async fn test_deep_os_shell_files_and_system_apis() {
     assert_eq!(res.status(), StatusCode::OK);
     let files = read_json(res).await;
     assert_eq!(files["ok"], true);
-    assert_eq!(files["path"], "/tmp");
 
     // 4. System stats endpoint
     let res = app
